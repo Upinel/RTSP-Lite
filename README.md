@@ -92,3 +92,9 @@ that is a bug.
 | `Sources/RTSPLite/main.swift` | Window, menus, add/edit dialog |
 | `Sources/RTSPLite/Store.swift` | Settings file |
 | `Tools/make-icon.swift` | Regenerates the app icon |
+
+## Licence
+
+Copyright 2026 Upinel. Licensed under the [Apache License 2.0](LICENSE).
+
+FFmpeg is a separate project under its own licence; this repository contains none of its code.

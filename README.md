@@ -19,8 +19,11 @@ about 2% of one CPU core and under 30 MB of memory.
 - `rtsp://` and `rtsps://` (including UniFi Protect's `?enableSrtp` addresses)
 - H.264 and H.265, decoded by the Mac's hardware decoder
 - Audio off by default, switchable per camera
-- Camera name shown on each tile
+- Disconnect cameras you are not watching; a disconnected camera uses no network, CPU or decoder
+- Camera name shown on each tile, with the address in use (primary or backup) when backups are set
 - Automatic reconnect when a camera drops or goes silent
+- Backup addresses per camera: switches to a backup when the primary fails and returns to the primary when it is back
+- UDP transport for plain `rtsp://` addresses, with automatic fallback to TCP
 - Float on top, full screen, double-click a tile to zoom it
 - No recording, no cache, nothing written to disk except a small settings file
 
@@ -35,6 +38,29 @@ about 2% of one CPU core and under 30 MB of memory.
   at most half a second of sound is ever queued.
 - **Per-frame cleanup.** The read loop drains its autorelease pool on every frame,
   so system bookkeeping objects cannot pile up.
+
+## Backup addresses
+
+A camera can have one or more backup addresses (⌘N or right-click → Edit). The first
+address is the primary.
+
+- If the primary cannot connect or stops sending for 10 seconds, the next address is tried at once.
+- While a backup is playing, the primary is checked after 10 seconds and then every
+  30 seconds. A check is a brief second connection that closes as soon as it has
+  received one packet, so only one stream is ever played at a time.
+- When a check succeeds, playback returns to the primary. If the primary then drops
+  again within a minute, checks are spaced further apart (up to 5 minutes) to avoid
+  flipping back and forth.
+- The tile label shows `primary` or `backup 1`, `backup 2`… so you can see which is on screen.
+
+## UDP and TCP
+
+Plain `rtsp://` addresses are tried over UDP first. If no video arrives within 6
+seconds the camera is reconnected over TCP, and it stays on TCP until the app is
+restarted or the camera is reconnected by hand. Tick "TCP only" in the camera's
+settings to skip UDP, for example if the picture breaks up on a lossy network.
+
+`rtsps://` addresses always use TCP; that is how FFmpeg carries encrypted RTSP.
 
 ## Requirements
 
@@ -60,6 +86,8 @@ major FFmpeg upgrade, run `./build.sh` again.
 |---|---|
 | Add a camera | ⌘N, then enter a name and the RTSP address |
 | Edit, reconnect, remove, toggle audio | Right-click the tile |
+| Disconnect a camera | Right-click the tile → Disconnect, or untick it in the Cameras menu (⌘1–⌘9) |
+| Connect it again | Tick it in the Cameras menu (⌘1–⌘9) |
 | Zoom one camera | Double-click its tile (again to go back) |
 | Reconnect all | ⌘R |
 | Float on top | ⌘T |

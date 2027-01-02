@@ -4,8 +4,14 @@ struct Camera: Codable, Equatable {
     var id = UUID()
     var name: String
     var url: String
+    /// Fallback addresses, tried in order when `url` (the primary) is unreachable.
+    var backups: [String]?
     /// Off unless enabled per camera; nil in files saved before the option existed.
     var audio: Bool?
+    /// Skip the UDP attempt on plain rtsp:// addresses.
+    var tcpOnly: Bool?
+    /// True while the user has switched this camera off: no connection, no tile.
+    var disconnected: Bool?
 }
 
 /// Settings live in ~/Library/Application Support/Upinel RTSP Lite/cameras.json

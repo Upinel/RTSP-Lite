@@ -5,6 +5,7 @@ protocol CameraViewDelegate: AnyObject {
     func cameraViewToggleZoom(_ view: CameraView)
     func cameraViewEdit(_ view: CameraView)
     func cameraViewToggleAudio(_ view: CameraView)
+    func cameraViewDisconnect(_ view: CameraView)
     func cameraViewRemove(_ view: CameraView)
 }
 
@@ -47,7 +48,8 @@ final class CameraView: NSView {
         stop()
         generation += 1
         let generation = generation
-        let stream = RTSPStream(url: camera.url, audio: camera.audio ?? false, renderer: display.sampleBufferRenderer) { [weak self] state in
+        let stream = RTSPStream(urls: [camera.url] + (camera.backups ?? []), audio: camera.audio ?? false,
+                                preferUDP: camera.tcpOnly != true, renderer: display.sampleBufferRenderer) { [weak self] state in
             DispatchQueue.main.async {
                 guard let self, self.generation == generation else { return }
                 self.show(state)
@@ -66,8 +68,15 @@ final class CameraView: NSView {
         switch state {
         case .connecting:
             status.stringValue = "\(camera.name) — connecting…"
-        case .playing:
-            status.stringValue = camera.name
+        case .playing(let source):
+            // With backup addresses configured, say which one is on screen.
+            if camera.backups?.isEmpty ?? true {
+                status.stringValue = camera.name
+            } else if source == 0 {
+                status.stringValue = "\(camera.name) — primary"
+            } else {
+                status.stringValue = "\(camera.name) — backup \(source)"
+            }
         case .failed(let reason):
             status.stringValue = "\(camera.name) — \(reason), retrying…"
         }
@@ -96,6 +105,7 @@ final class CameraView: NSView {
         audio.target = self
         audio.state = camera.audio == true ? .on : .off
         menu.addItem(withTitle: "Reconnect", action: #selector(reconnect), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Disconnect", action: #selector(disconnect), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Remove", action: #selector(remove), keyEquivalent: "").target = self
         return menu
@@ -104,13 +114,15 @@ final class CameraView: NSView {
     @objc private func edit() { delegate?.cameraViewEdit(self) }
     @objc private func toggleAudio() { delegate?.cameraViewToggleAudio(self) }
     @objc private func reconnect() { start() }
+    @objc private func disconnect() { delegate?.cameraViewDisconnect(self) }
     @objc private func remove() { delegate?.cameraViewRemove(self) }
 }
 
 /// Lays camera tiles out in an even grid; a zoomed tile takes the whole window.
 final class GridView: NSView {
     weak var zoomed: CameraView? { didSet { needsLayout = true } }
-    private let hint = NSTextField(labelWithString: "No cameras yet — press ⌘N to add one")
+    private let hint = NSTextField(labelWithString: "")
+    var hintText = "" { didSet { hint.stringValue = hintText } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
